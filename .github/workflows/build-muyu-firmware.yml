@@ -357,7 +357,7 @@ jobs:
           new = '''  if ((TomlGetInteger (Root, "version", 0) != UNIXNU_SCHEMA_VERSION) ||
                 (TomlCount (Entries) < 1) ||
                 (TomlGetString (Boot, "default", "")[0] == 0) ||
-      (MarkerCount > 4096))'''
+                (MarkerCount > 4096))'''
           if old not in s:
               raise SystemExit('FV config validation block not found')
           p.write_text(s.replace(old, new, 1))
