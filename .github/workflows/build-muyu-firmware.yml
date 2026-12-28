@@ -349,19 +349,19 @@ jobs:
           from pathlib import Path
           p = Path('unixnu/package/UniXNUPkg/Library/UniXNULib/Config.c')
           s = p.read_text()
-          needle = '      AsciiStrCpyS (Config->Notice, sizeof (Config->Notice), Notice);\n'
-          if needle not in s:
-              raise SystemExit('tail-probe notice copy line not found')
-          inject = needle + '''      {
-                CHAR8  ProbeNotice[sizeof (Config->Notice)];
-                UniXNUPayloadProbeNotice (ProbeNotice, sizeof (ProbeNotice));
-                if (ProbeNotice[0] != '\\0') {
-                  AsciiStrCpyS (Config->Notice, sizeof (Config->Notice), ProbeNotice);
-                }
-          }
-          '''
-          p.write_text(s.replace(needle, inject, 1))
-          print('exposed payload probe notice in the firmware-volume config branch')
+          old = '''  if ((TomlGetInteger (Root, "version", 0) != UNIXNU_SCHEMA_VERSION) ||
+                (MarkerCount != 1) || (TomlCount (Entries) != 1) ||
+                (TomlGetInteger (Boot, "timeout", 0) >= 0) ||
+                (TomlGetInteger (Boot, "fallback_timeout", 0) != 86400) ||
+                (AsciiStrCmp (TomlGetString (Boot, "default", ""), "fv-config-check") != 0))'''
+          new = '''  if ((TomlGetInteger (Root, "version", 0) != UNIXNU_SCHEMA_VERSION) ||
+                (TomlCount (Entries) < 1) ||
+                (TomlGetString (Boot, "default", "")[0] == 0) ||
+                (MarkerCount > 4096))'''
+          if old not in s:
+              raise SystemExit('FV config validation block not found')
+          p.write_text(s.replace(old, new, 1))
+          print('relaxed FV config validation for the macOS xnu menu')
           PY
           CONFIG_PATH="$config" python3 - <<'PY'
           import os
@@ -409,14 +409,16 @@ jobs:
           needle = '      AsciiStrCpyS (Config->Notice, sizeof (Config->Notice), Notice);\n'
           if needle not in s:
               raise SystemExit('tail-probe notice copy line not found')
-          inject = needle + '''      {
-        CHAR8  ProbeNotice[sizeof (Config->Notice)];
-        UniXNUPayloadProbeNotice (ProbeNotice, sizeof (ProbeNotice));
-        if (ProbeNotice[0] != '\\0') {
-          AsciiStrCpyS (Config->Notice, sizeof (Config->Notice), ProbeNotice);
-        }
-      }
-'''
+          c = [
+              '      {',
+              '        CHAR8  ProbeNotice[sizeof (Config->Notice)];',
+              '        UniXNUPayloadProbeNotice (ProbeNotice, sizeof (ProbeNotice));',
+              "        if (ProbeNotice[0] != '\\0') {",
+              '          AsciiStrCpyS (Config->Notice, sizeof (Config->Notice), ProbeNotice);',
+              '        }',
+              '      }',
+          ]
+          inject = needle + '\n'.join(c) + '\n'
           p.write_text(s.replace(needle, inject, 1))
           print('exposed payload probe notice in the firmware-volume config branch')
           PY
