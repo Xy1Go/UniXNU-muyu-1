@@ -403,6 +403,24 @@ jobs:
             --json "$RUNNER_TEMP/unixnu-fv-config-verification.json"
           python3 unixnu/scripts/unixnu/test_boot_template.py
           python3 - <<'PY'
+          from pathlib import Path
+          p = Path('unixnu/package/UniXNUPkg/Library/UniXNULib/Config.c')
+          s = p.read_text()
+          needle = '      AsciiStrCpyS (Config->Notice, sizeof (Config->Notice), Notice);\n'
+          if needle not in s:
+              raise SystemExit('tail-probe notice copy line not found')
+          inject = needle + '''      {
+        CHAR8  ProbeNotice[sizeof (Config->Notice)];
+        UniXNUPayloadProbeNotice (ProbeNotice, sizeof (ProbeNotice));
+        if (ProbeNotice[0] != '\\0') {
+          AsciiStrCpyS (Config->Notice, sizeof (Config->Notice), ProbeNotice);
+        }
+      }
+'''
+          p.write_text(s.replace(needle, inject, 1))
+          print('exposed payload probe notice in the firmware-volume config branch')
+          PY
+          python3 - <<'PY'
           import os
           from pathlib import Path
 
